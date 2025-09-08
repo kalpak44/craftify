@@ -1,175 +1,64 @@
 import React, {useMemo, useState} from "react";
 import {useNavigate} from "react-router-dom";
 
-/**
- * InventoryPage — styles aligned with WorkOrdersPage
- * - Filters (Location, Status) + search
- * - Sortable table, selection, bulk actions
- * - Pagination identical to WorkOrdersPage
- */
-
 export default function InventoryPage() {
     const navigate = useNavigate();
 
-    // Mock data (one row per item/location/bin/lot)
+    // Mock data (one row per item)
     const data = [
-        {
-            item: "Assembly Kit 10",
-            itemId: "ITM-010",
-            uom: "kit",
-            location: "Main WH",
-            bin: "KIT-1",
-            lot: "",
-            onHand: 5,
-            allocated: 1,
-            reorderPt: 0,
-            hold: false
-        },
-        {
-            item: "Blue Paint (RAL5010)",
-            itemId: "ITM-008",
-            uom: "L",
-            location: "Chem Store",
-            bin: "PA-1",
-            lot: "P-2025-02",
-            onHand: 12,
-            allocated: 2,
-            reorderPt: 8,
-            hold: true
-        },
+        {item: "Assembly Kit 10", itemId: "ITM-010", uom: "kit", onHand: 5, allocated: 1, reorderPt: 0, hold: false},
+        {item: "Blue Paint (RAL5010)", itemId: "ITM-008", uom: "L", onHand: 12, allocated: 2, reorderPt: 8, hold: true},
         {
             item: "Chain Bracket",
             itemId: "ITM-005",
             uom: "pcs",
-            location: "Main WH",
-            bin: "D1",
-            lot: "CB-0101",
             onHand: 1320,
             allocated: 800,
             reorderPt: 100,
             hold: false
         },
-        {
-            item: "Front Assembly",
-            itemId: "ITM-006",
-            uom: "ea",
-            location: "Main WH",
-            bin: "A1",
-            lot: "",
-            onHand: 208,
-            allocated: 230,
-            reorderPt: 30,
-            hold: false
-        },
-        {
-            item: "Large Widget",
-            itemId: "ITM-002",
-            uom: "pcs",
-            location: "Main WH",
-            bin: "B4",
-            lot: "LW-2502",
-            onHand: 310,
-            allocated: 600,
-            reorderPt: 150,
-            hold: false
-        },
-        {
-            item: "Lion Bracket",
-            itemId: "ITM-004",
-            uom: "pcs",
-            location: "Main WH",
-            bin: "D3",
-            lot: "",
-            onHand: 350,
-            allocated: 200,
-            reorderPt: 100,
-            hold: false
-        },
+        {item: "Front Assembly", itemId: "ITM-006", uom: "ea", onHand: 208, allocated: 230, reorderPt: 30, hold: false},
+        {item: "Large Widget", itemId: "ITM-002", uom: "pcs", onHand: 310, allocated: 600, reorderPt: 150, hold: false},
+        {item: "Lion Bracket", itemId: "ITM-004", uom: "pcs", onHand: 350, allocated: 200, reorderPt: 100, hold: false},
         {
             item: "Plastic Case",
             itemId: "ITM-003",
             uom: "pcs",
-            location: "Main WH",
-            bin: "C2",
-            lot: "",
             onHand: 1350,
             allocated: 330,
             reorderPt: 200,
             hold: false
         },
-        {
-            item: "Screws M3×8",
-            itemId: "ITM-009",
-            uom: "ea",
-            location: "Main WH",
-            bin: "H8",
-            lot: "",
-            onHand: 1500,
-            allocated: 300,
-            reorderPt: 1000,
-            hold: false
-        },
+        {item: "Screws M3×8", itemId: "ITM-009", uom: "ea", onHand: 1500, allocated: 300, reorderPt: 1000, hold: false},
     ];
 
     // State
     const [query, setQuery] = useState("");
-    const [location, setLocation] = useState("all");
-    const [status, setStatus] = useState("all");
-    const [sort, setSort] = useState({key: "item", dir: "asc"});
+    const [sort, setSort] = useState({key: "itemId", dir: "asc"});
     const [selected, setSelected] = useState({});
     const [page, setPage] = useState(1);
     const [pageSize, setPageSize] = useState(8);
 
-    // Helpers
-    const computeStatus = (r) => {
-        if (r.hold) return "Hold";
-        if (r.onHand <= 0) return "Out";
-        if (r.reorderPt && r.onHand <= r.reorderPt) return "Low";
-        return "In Stock";
-    };
-
-    const STATUS_CLS = {
-        "In Stock": "bg-green-600/30 text-green-400",
-        Low: "bg-yellow-600/30 text-yellow-400",
-        Out: "bg-red-600/30 text-red-300",
-        Hold: "bg-gray-600/30 text-gray-400",
-    };
-    const pill = (value) => (
-        <span className={`px-2 py-1 text-xs rounded-full ${STATUS_CLS[value] || ""}`}>{value}</span>
-    );
-
     // Derived rows
     const filtered = useMemo(() => {
-        let rows = data.map((r) => ({
-            ...r,
-            available: r.onHand - r.allocated,
-            invStatus: computeStatus(r),
-        }));
+        let rows = data.map((r) => ({...r, available: r.onHand - r.allocated}));
 
         if (query) {
             const q = query.toLowerCase();
-            rows = rows.filter(
-                (r) =>
-                    r.item.toLowerCase().includes(q) ||
-                    r.itemId.toLowerCase().includes(q) ||
-                    (r.lot || "").toLowerCase().includes(q) ||
-                    (r.bin || "").toLowerCase().includes(q)
-            );
+            rows = rows.filter((r) => r.item.toLowerCase().includes(q) || r.itemId.toLowerCase().includes(q));
         }
-        if (location !== "all") rows = rows.filter((r) => r.location === location);
-        if (status !== "all") rows = rows.filter((r) => r.invStatus === status);
 
         const {key, dir} = sort;
         rows = [...rows].sort((a, b) => {
-            const av = a[key],
-                bv = b[key];
+            const av = a[key], bv = b[key];
             const cmp = ["onHand", "allocated", "available", "reorderPt"].includes(key)
                 ? av - bv
-                : String(av).localeCompare(String(bv), undefined, {numeric: true});
+                : String(av).localeCompare(String(bv), undefined, {numeric: true, sensitivity: "base"});
             return dir === "asc" ? cmp : -cmp;
         });
+
         return rows;
-    }, [data, query, location, status, sort]);
+    }, [data, query, sort]);
 
     // Paging
     const totalPages = Math.max(1, Math.ceil(filtered.length / pageSize));
@@ -177,8 +66,10 @@ export default function InventoryPage() {
     const paged = filtered.slice(pageStart, pageStart + pageSize);
 
     // Selection
-    const rowId = (r) => `${r.itemId}|${r.location}|${r.bin}|${r.lot || "-"}`;
+    const rowId = (r) => r.itemId;
     const toggleOne = (id) => setSelected((s) => ({...s, [id]: !s[id]}));
+    const selectedIds = Object.keys(selected).filter((k) => selected[k]);
+    const selectedCount = selectedIds.length;
     const allOnPageSelected = paged.length > 0 && paged.every((r) => selected[rowId(r)]);
     const toggleAll = () => {
         const next = {...selected};
@@ -186,28 +77,126 @@ export default function InventoryPage() {
         else paged.forEach((r) => (next[rowId(r)] = true));
         setSelected(next);
     };
-    const selectedCount = Object.values(selected).filter(Boolean).length;
 
-    // Table header cell (same as WorkOrdersPage)
+    // Navigation helpers (align with ItemsPage pattern)
+    const goToDetails = (id) => navigate(`/inventory/${encodeURIComponent(id)}`);
+    const stopRowNav = (e) => e.stopPropagation();
+
+    // ---------- Export helpers (aligned with ItemsPage) ----------
+    const rowsForExport = () => (selectedCount ? filtered.filter((r) => selectedIds.includes(r.itemId)) : filtered);
+
+    const toCSV = (dataRows) => {
+        const headers = ["Item ID", "Item", "UoM", "On hand", "Allocated", "Available", "Reorder pt"];
+        const escape = (v) => {
+            const s = String(v ?? "");
+            return /[",\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
+        };
+        const lines = [headers.join(",")];
+        dataRows.forEach((r) => {
+            lines.push(
+                [
+                    escape(r.itemId),
+                    escape(r.item),
+                    escape(r.uom),
+                    escape(r.onHand),
+                    escape(r.allocated),
+                    escape(r.available),
+                    escape(r.reorderPt),
+                ].join(",")
+            );
+        });
+        return lines.join("\n");
+    };
+
+    const downloadBlob = (blob, filename) => {
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement("a");
+        a.href = url;
+        a.download = filename;
+        document.body.appendChild(a);
+        a.click();
+        a.remove();
+        URL.revokeObjectURL(url);
+    };
+
+    const handleExportCSV = () => {
+        const csv = toCSV(rowsForExport());
+        downloadBlob(
+            new Blob(["\ufeff" + csv], {type: "text/csv;charset=utf-8;"}),
+            `inventory_${new Date().toISOString().slice(0, 10)}.csv`
+        );
+    };
+
+    const handlePrint = () => {
+        const dataRows = rowsForExport();
+        const html = `<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Inventory Export</title>
+<style>
+  @media print { @page { size: A4 landscape; margin: 12mm; } }
+  body{ font-family: system-ui,-apple-system,Segoe UI,Roboto,Helvetica,Arial,sans-serif; color:#0f172a; }
+  h1{ font-size:20px; margin:0 0 12px; }
+  .meta{ font-size:12px; color:#475569; margin-bottom:12px; }
+  table{ width:100%; border-collapse:collapse; font-size:12px; }
+  th,td{ border:1px solid #cbd5e1; padding:6px 8px; text-align:left; }
+  th{ background:#f1f5f9; }
+  td.num{ text-align:right; }
+  td.mono{ font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", "Courier New", monospace; }
+</style>
+</head>
+<body>
+<h1>Inventory</h1>
+<div class="meta">Exported ${new Date().toLocaleString()} • ${dataRows.length} rows ${
+            selectedCount ? "(selection)" : "(filtered)"
+        }</div>
+<table>
+  <thead>
+    <tr>
+      <th>Item ID</th><th>Item</th><th>UoM</th><th>On hand</th><th>Allocated</th><th>Available</th><th>Reorder pt</th>
+    </tr>
+  </thead>
+  <tbody>
+    ${dataRows
+            .map(
+                (r) => `<tr>
+          <td class="mono">${r.itemId}</td>
+          <td>${r.item}</td>
+          <td>${r.uom}</td>
+          <td class="num">${r.onHand}</td>
+          <td class="num">${r.allocated}</td>
+          <td class="num">${r.available}</td>
+          <td class="num">${r.reorderPt}</td>
+        </tr>`
+            )
+            .join("")}
+  </tbody>
+</table>
+<script>window.onload = () => { window.print(); setTimeout(() => window.close(), 250); };</script>
+</body>
+</html>`;
+        const w = window.open("", "_blank");
+        if (!w) return;
+        w.document.open();
+        w.document.write(html);
+        w.document.close();
+    };
+
+    // Table header cell (sortable)
     const th = (label, key, right = false) => (
         <th
-            onClick={() =>
-                setSort((s) => ({key, dir: s.key === key && s.dir === "asc" ? "desc" : "asc"}))
-            }
+            onClick={() => setSort((s) => ({key, dir: s.key === key && s.dir === "asc" ? "desc" : "asc"}))}
             className={`px-4 py-3 font-semibold text-gray-300 select-none cursor-pointer ${
                 right ? "text-right" : "text-left"
             }`}
         >
       <span className="inline-flex items-center gap-1">
         {label}
-          {sort.key === key && (
-              <span className="text-gray-500">{sort.dir === "asc" ? "▲" : "▼"}</span>
-          )}
+          {sort.key === key && <span className="text-gray-500">{sort.dir === "asc" ? "▲" : "▼"}</span>}
       </span>
         </th>
     );
-
-    const locations = ["Main WH", "Chem Store", "Yard", "Electronics"];
 
     return (
         <div
@@ -217,7 +206,7 @@ export default function InventoryPage() {
                 <div className="flex items-end justify-between gap-4 flex-wrap">
                     <div>
                         <h1 className="text-3xl font-bold text-white">Inventory</h1>
-                        <p className="mt-2 text-gray-400">Search, filter, and manage stock across locations.</p>
+                        <p className="mt-2 text-gray-400">Quick view of item stock levels.</p>
                     </div>
                     <div className="flex gap-3">
                         <button
@@ -234,52 +223,21 @@ export default function InventoryPage() {
                         </button>
                         <button
                             className="px-4 py-2 bg-gray-800 hover:bg-gray-700 border border-white/10 rounded-lg text-sm"
-                            onClick={() => navigate("/inventory/receive")}>
+                            onClick={() => navigate("/inventory/receive")}
+                        >
                             Receive
                         </button>
                     </div>
                 </div>
             </header>
 
-            {/* Toolbar (same card styles) */}
+            {/* Toolbar */}
             <div className="mx-auto px-4 pb-4">
                 <div className="rounded-2xl border border-white/10 bg-gray-900/60 p-4">
                     <div className="flex flex-col md:flex-row md:items-center gap-3">
-                        <select
-                            value={location}
-                            onChange={(e) => {
-                                setLocation(e.target.value);
-                                setPage(1);
-                            }}
-                            className="rounded-lg bg-gray-800 border border-white/10 px-3 py-2 text-sm"
-                        >
-                            <option value="all">All Locations</option>
-                            {locations.map((l) => (
-                                <option key={l} value={l}>
-                                    {l}
-                                </option>
-                            ))}
-                        </select>
-
-                        <select
-                            value={status}
-                            onChange={(e) => {
-                                setStatus(e.target.value);
-                                setPage(1);
-                            }}
-                            className="rounded-lg bg-gray-800 border border-white/10 px-3 py-2 text-sm"
-                        >
-                            <option value="all">All Statuses</option>
-                            {["In Stock", "Low", "Out", "Hold"].map((s) => (
-                                <option key={s} value={s}>
-                                    {s}
-                                </option>
-                            ))}
-                        </select>
-
                         <div className="relative flex-1">
                             <input
-                                placeholder="Search Item, Item ID, Lot/Serial, or Bin…"
+                                placeholder="Search Item or Item ID…"
                                 value={query}
                                 onChange={(e) => {
                                     setQuery(e.target.value);
@@ -292,16 +250,23 @@ export default function InventoryPage() {
 
                         <div className="flex items-center gap-2 ml-auto">
                             <button
-                                className="px-3 py-2 rounded-lg bg-gray-800 border border-white/10 text-sm hover:bg-gray-700">
+                                onClick={handleExportCSV}
+                                className="px-3 py-2 rounded-lg bg-gray-800 border border-white/10 text-sm hover:bg-gray-700"
+                                title={`Export ${selectedCount ? "selected" : "filtered"} rows to CSV`}
+                            >
                                 Export CSV
                             </button>
                             <button
-                                className="px-3 py-2 rounded-lg bg-gray-800 border border-white/10 text-sm hover:bg-gray-700">
+                                onClick={handlePrint}
+                                className="px-3 py-2 rounded-lg bg-gray-800 border border-white/10 text-sm hover:bg-gray-700"
+                                title="Open print dialog (save as PDF)"
+                            >
                                 Print / PDF
                             </button>
                             <button
                                 disabled={!selectedCount}
                                 className="px-3 py-2 rounded-lg bg-gray-800 border border-white/10 text-sm disabled:opacity-40"
+                                title={selectedCount ? `Delete ${selectedCount} selected` : "Select rows to delete"}
                             >
                                 Delete
                             </button>
@@ -310,26 +275,23 @@ export default function InventoryPage() {
                 </div>
             </div>
 
-            {/* Table (identical structure/borders to WO page) */}
+            {/* Table */}
             <section className="mx-auto px-4 pb-12">
                 <div className="overflow-x-auto border border-white/10 rounded-xl bg-gray-900/60">
                     <table className="min-w-full divide-y divide-gray-800 text-sm">
                         <thead className="bg-gray-900/80">
                         <tr>
                             <th className="px-4 py-3">
-                                <input type="checkbox" checked={allOnPageSelected} onChange={toggleAll}/>
+                                <input type="checkbox" checked={allOnPageSelected} onChange={toggleAll}
+                                       onClick={stopRowNav}/>
                             </th>
-                            {th("Item", "item")}
                             {th("Item ID", "itemId")}
-                            {th("Location", "location")}
-                            {th("Bin", "bin")}
-                            {th("Lot/Serial", "lot")}
+                            {th("Item", "item")}
                             {th("UoM", "uom")}
                             {th("On hand", "onHand", true)}
                             {th("Allocated", "allocated", true)}
                             {th("Available", "available", true)}
                             {th("Reorder pt", "reorderPt", true)}
-                            {th("Status", "invStatus")}
                         </tr>
                         </thead>
                         <tbody className="divide-y divide-gray-800">
@@ -342,29 +304,39 @@ export default function InventoryPage() {
                                         ? "text-yellow-300"
                                         : "text-gray-200";
                             return (
-                                <tr key={id} className="hover:bg-gray-800/40 transition">
-                                    <td className="px-4 py-3">
+                                <tr
+                                    key={id}
+                                    className="hover:bg-gray-800/40 transition cursor-pointer"
+                                    onClick={() => goToDetails(id)}
+                                    title="Open Inventory Details"
+                                >
+                                    <td className="px-4 py-3" onClick={stopRowNav}>
                                         <input type="checkbox" checked={!!selected[id]} onChange={() => toggleOne(id)}/>
                                     </td>
+                                    <td className="px-4 py-3 font-mono text-white">
+                                        <span className="underline decoration-dotted">{r.itemId}</span>
+                                    </td>
                                     <td className="px-4 py-3 text-gray-200">{r.item}</td>
-                                    <td className="px-4 py-3 text-gray-400">{r.itemId}</td>
-                                    <td className="px-4 py-3 text-gray-400">{r.location}</td>
-                                    <td className="px-4 py-3 text-gray-400">{r.bin}</td>
-                                    <td className="px-4 py-3 text-gray-400">{r.lot || "—"}</td>
                                     <td className="px-4 py-3 text-gray-400">{r.uom}</td>
                                     <td className="px-4 py-3 text-right text-gray-200">{r.onHand}</td>
                                     <td className="px-4 py-3 text-right text-gray-200">{r.allocated}</td>
                                     <td className={`px-4 py-3 text-right ${availClass}`}>{r.available}</td>
                                     <td className="px-4 py-3 text-right text-gray-200">{r.reorderPt}</td>
-                                    <td className="px-4 py-3">{pill(r.invStatus)}</td>
                                 </tr>
                             );
                         })}
+                        {paged.length === 0 && (
+                            <tr>
+                                <td className="px-4 py-6 text-center text-gray-400" colSpan={8}>
+                                    No inventory items found.
+                                </td>
+                            </tr>
+                        )}
                         </tbody>
                     </table>
                 </div>
 
-                {/* Pagination — copied from WorkOrdersPage */}
+                {/* Pagination */}
                 <div
                     className="mt-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-sm text-gray-400">
                     <div className="flex items-center gap-2">
@@ -398,7 +370,9 @@ export default function InventoryPage() {
                         >
                             Prev
                         </button>
-                        <span className="px-2">{page} / {totalPages}</span>
+                        <span className="px-2">
+              {page} / {totalPages}
+            </span>
                         <button
                             disabled={page === totalPages}
                             onClick={() => setPage((p) => Math.min(totalPages, p + 1))}
